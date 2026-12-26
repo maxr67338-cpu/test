@@ -8,7 +8,6 @@ import {
   getDocs, doc, updateDoc
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-// For Firebase JS SDK v7.20.0 and later, measurementId is optional
 const firebaseConfig = {
   apiKey: "AIzaSyDmakSuVWnfFJBIoxkudH11j12TkrzwxjQ",
   authDomain: "dallol-67f8d.firebaseapp.com",
@@ -83,7 +82,8 @@ $('application-form').addEventListener('submit', async e => {
     $('application-form').innerHTML = '<div class="success-mark">✓</div><h3>ANFRAGE EINGEREICHT.</h3><p class="modal-intro">Danke für deine Bewerbung! Deine Anfrage wurde gespeichert. Wir prüfen sie und melden uns anschließend per DM bei dir.</p><button type="button" class="button button-primary button-wide" id="success-close">ALLES KLAR</button>';
     $('success-close').addEventListener('click', closeModal);
   } catch (err) {
-    showMessage(formMessage, 'Deine Anfrage konnte gerade nicht gesendet werden. Bitte versuche es später erneut.', true);
+    console.error('NEON LIVE application submit failed:', err);
+    showMessage(formMessage, 'Senden fehlgeschlagen: ' + (err?.code || 'Bitte Firebase-Regeln und Datenbank prüfen.'), true);
   } finally {
     submit.disabled = false;
     if ($('submit-application')) $('submit-application').innerHTML = 'ANFRAGE ABSENDEN <span>↗</span>';
@@ -172,7 +172,8 @@ async function loadApplications() {
       actions.append(accept, reject, pending); card.append(actions); list.append(card);
     });
   } catch (err) {
-    list.innerHTML = '<div class="empty-state">Laden nicht möglich. Prüfe deine Firestore-Sicherheitsregeln und Admin-UID.</div>';
+    console.error('NEON LIVE load applications failed:', err);
+    list.innerHTML = '<div class="empty-state">Laden fehlgeschlagen: ' + (err?.code || 'Firestore-Regeln prüfen.') + '</div>';
   }
 }
 async function updateStatus(id, status) {
@@ -181,6 +182,7 @@ async function updateStatus(id, status) {
     showMessage($('admin-message'), 'Status aktualisiert. Bitte sende der Person jetzt manuell eine DM.');
     await loadApplications();
   } catch (err) {
-    showMessage($('admin-message'), 'Status konnte nicht geändert werden. Prüfe die Firestore-Regeln.', true);
+    console.error('NEON LIVE update status failed:', err);
+    showMessage($('admin-message'), 'Status fehlgeschlagen: ' + (err?.code || 'Firestore-Regeln prüfen.'), true);
   }
 }
