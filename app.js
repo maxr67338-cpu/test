@@ -8,13 +8,15 @@ import {
   getDocs, doc, updateDoc
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
+// For Firebase JS SDK v7.20.0 and later, measurementId is optional
 const firebaseConfig = {
-  apiKey: "DEIN_API_KEY",
-  authDomain: "DEIN_PROJEKT.firebaseapp.com",
-  projectId: "DEIN_PROJEKT_ID",
-  storageBucket: "DEIN_PROJEKT.firebasestorage.app",
-  messagingSenderId: "DEINE_MESSAGING_SENDER_ID",
-  appId: "DEINE_APP_ID"
+  apiKey: "AIzaSyDmakSuVWnfFJBIoxkudH11j12TkrzwxjQ",
+  authDomain: "dallol-67f8d.firebaseapp.com",
+  projectId: "dallol-67f8d",
+  storageBucket: "dallol-67f8d.firebasestorage.app",
+  messagingSenderId: "333353312485",
+  appId: "1:333353312485:web:2d3d912fc3034f3299740c",
+  measurementId: "G-V7RG6J5X4B"
 };
 
 // Set this to the UID shown for YOUR account in Firebase Authentication > Users.
