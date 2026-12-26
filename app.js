@@ -21,7 +21,7 @@ const firebaseConfig = {
 
 // Set this to the UID shown for YOUR account in Firebase Authentication > Users.
 // This value is not a password. Access is enforced again by Firestore Security Rules.
-const ADMIN_UID = "DEINE_ADMIN_UID";
+const ADMIN_UID = "lNsDDEVtpgNfYUFeA57fu8V7Kti1";
 const configured = Object.values(firebaseConfig).every(v => v && !v.startsWith("DEIN_")) &&
   ADMIN_UID && !ADMIN_UID.startsWith("DEINE_");
 
