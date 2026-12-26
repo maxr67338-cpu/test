@@ -2,7 +2,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 
 // 1) Trage hier deine Supabase-Projekt-URL und den anon/public key ein.
 // Diese Werte sind für den Browser gedacht. NIEMALS einen service_role key eintragen.
-const SUPABASE_URL = 'DEINE_SUPABASE_PROJECT_URL';
+const SUPABASE_URL = 'https://supabase.com/dashboard/project/eeynciyslgibqezfjzab/sql/dee9f903-438b-432e-8802-a04ba309e255';
 const SUPABASE_ANON_KEY = 'sb_publishable_goPxdEHgpkGIHRY6UyzBgQ_pYZeRtoI';
 const configured = SUPABASE_URL.startsWith('https://') && !SUPABASE_URL.includes('DEINE_') && !SUPABASE_ANON_KEY.includes('DEIN_');
 const supabase = configured ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
