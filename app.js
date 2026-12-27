@@ -347,6 +347,11 @@ function renderSongs() {
   $('song-list').replaceChildren(...list.map(x => {
     const el = row(x.title, `${shown(x)} Stimme(n)`, voted().includes(x.id) ? '✓ Gestimmt' : '▲ Dafür', () => wish(x.title));
     el.style.flexWrap = 'wrap'; el.firstChild.style.marginRight = 'auto';
+    if (!x.createdAt || Date.now() - x.createdAt.toMillis() < 24 * 60 * 60 * 1000) {
+      const badge = document.createElement('span'); badge.textContent = 'NEU';
+      badge.style.cssText = 'display:inline-block;margin-right:8px;padding:3px 8px;border-radius:30px;font-size:10px;font-weight:800;color:#090914;background:linear-gradient(105deg,#ad8aff,#6ce2ff)';
+      el.firstChild.prepend(badge);
+    }
     el.insertBefore(makeButton(videos[x.id] ? '▶ YouTube ansehen' : '▶ Anhören', () => openPlayer(x)), el.lastChild);
     return el;
   }));
