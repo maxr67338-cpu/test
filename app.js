@@ -236,8 +236,9 @@ function live(col, order, listId, adminId, title, sub, empty, action) {
 const voted = () => { try { return JSON.parse(localStorage.getItem('voted') || '[]'); } catch { return []; } };
 const remember = list => { try { localStorage.setItem('voted', JSON.stringify(list)); } catch {} };
 const songId = t => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
-async function wish(input) {
-  const title = input.trim().slice(0, 100), id = songId(title), msg = $('song-message');
+async function wish(input, fixedId) {
+  if (!fixedId && ytId(input)) return wishLink(ytId(input));
+  const title = input.trim().slice(0, 100), id = fixedId || songId(title), msg = $('song-message');
   if (!db || title.length < 2 || !id) return showMessage(msg, 'Bitte gib einen Song ein.', true);
   if (voted().includes(id)) return showMessage(msg, 'Für den Song hast du schon gestimmt.', true);
   remember([...voted(), id]);
@@ -257,10 +258,10 @@ let searchTimer;
 $('song-input').addEventListener('input', () => {
   clearTimeout(searchTimer);
   const term = $('song-input').value.trim();
-  if (term.length < 3) return $('song-results').replaceChildren();
+  if (term.length < 3 || ytId(term)) return $('song-results').replaceChildren();
   searchTimer = setTimeout(async () => {
     try {
-      const res = await fetch('https://itunes.apple.com/search?entity=song&limit=5&country=DE&term=' + encodeURIComponent(term));
+      const res = await fetch('https://itunes.apple.com/search?entity=song&limit=5&country=DE&term=' + encodeURIComponent(term.replace(/\s+von\s+/i, ' ')));
       const { results } = await res.json();
       if ($('song-input').value.trim() !== term) return;
       $('song-results').replaceChildren(...results.map(r => { const t = `${r.trackName} – ${r.artistName}`; return row(t, '', '+ Wünschen', () => wish(t)); }));
@@ -320,9 +321,9 @@ async function openPlayer(x) {
   const body = document.createElement('div'); body.style.cssText = 'display:grid;gap:8px';
   const close = makeButton('✕ SCHLIESSEN', () => box.remove()); close.className = 'button button-ghost';
   box.append(title, body, close); document.body.append(box);
-  if (videos[x.id]) {
+  if (videoOf(x.id)) {
     const frame = document.createElement('iframe');
-    frame.src = `https://www.youtube-nocookie.com/embed/${videos[x.id]}?autoplay=1&playsinline=1`;
+    frame.src = `https://www.youtube-nocookie.com/embed/${videoOf(x.id)}?autoplay=1&playsinline=1`;
     frame.allow = 'autoplay; encrypted-media; picture-in-picture'; frame.allowFullscreen = true; frame.title = x.title;
     frame.style.cssText = 'width:100%;aspect-ratio:16/9;border:0;border-radius:10px';
     return body.append(frame);
@@ -345,7 +346,7 @@ const shown = x => x.votes + (boost[x.id] || 0);
 function renderSongs() {
   const list = [...songs].sort((a, b) => shown(b) - shown(a));
   $('song-list').replaceChildren(...list.map(x => {
-    const el = row(x.title, `${shown(x)} Stimme(n)`, voted().includes(x.id) ? '✓ Gestimmt' : '▲ Dafür', () => wish(x.title));
+    const el = row(x.title, `${shown(x)} Stimme(n)`, voted().includes(x.id) ? '✓ Gestimmt' : '▲ Dafür', () => wish(x.title, x.id));
     el.style.flexWrap = 'wrap'; el.firstChild.style.marginRight = 'auto';
     // Songs von vor diesem Update sind nie NEU
     if (x.createdAt === null || (x.createdAt?.toMillis() > 1798374748947 && Date.now() - x.createdAt.toMillis() < 24 * 60 * 60 * 1000)) {
@@ -353,7 +354,7 @@ function renderSongs() {
       badge.style.cssText = 'display:inline-block;margin-right:8px;padding:3px 8px;border-radius:30px;font-size:10px;font-weight:800;color:#090914;background:linear-gradient(105deg,#ad8aff,#6ce2ff)';
       el.firstChild.prepend(badge);
     }
-    el.insertBefore(makeButton(videos[x.id] ? '▶ YouTube ansehen' : '▶ Anhören', () => openPlayer(x)), el.lastChild);
+    el.insertBefore(makeButton(videoOf(x.id) ? '▶ YouTube ansehen' : '▶ Anhören', () => openPlayer(x)), el.lastChild);
     return el;
   }));
   if (!list.length) $('song-list').textContent = 'Noch keine Wünsche.';
@@ -406,3 +407,32 @@ $('act-add').onclick = async () => {
   if (name && await run(() => addDoc(collection(db, 'lineup'), { name, info, createdAt: serverTimestamp() }))) $('act-name').value = $('act-info').value = '';
 };
 $('role-filter').onchange = loadApplications;
+
+// YouTube ohne Schlüssel: auf YouTube suchen, Link kopieren, einfügen
+const videoOf = id => videos[id] || (id.startsWith('yt~') ? id.slice(3) : '');
+async function linkTitle(videoId) {
+  try {
+    const res = await fetch('https://noembed.com/embed?url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + videoId));
+    return (await res.json()).title?.slice(0, 100) || '';
+  } catch { return ''; }
+}
+async function wishLink(videoId) {
+  const title = await linkTitle(videoId) || prompt('Wie heißt der Song?');
+  if (title) wish(title, 'yt~' + videoId);
+}
+$('song-input').removeAttribute('maxlength');
+$('song-input').placeholder = 'Songtitel oder YouTube-Link';
+$('song-input').addEventListener('input', async () => {
+  const value = $('song-input').value, videoId = ytId(value);
+  if (!videoId) return;
+  const title = await linkTitle(videoId) || 'YouTube-Video';
+  if ($('song-input').value !== value) return;
+  const el = row(title, 'YouTube', '+ Wünschen', () => wishLink(videoId));
+  el.style.flexWrap = 'wrap'; el.firstChild.style.marginRight = 'auto';
+  el.insertBefore(makeButton('▶ Ansehen', () => openPlayer({ id: 'yt~' + videoId, title })), el.lastChild);
+  $('song-results').replaceChildren(el);
+});
+const ytButton = makeButton('▶ AUF YOUTUBE SUCHEN', () => window.open('https://www.youtube.com/results?search_query=' + encodeURIComponent($('song-input').value.trim()), '_blank', 'noopener'));
+ytButton.className = 'button button-primary'; ytButton.style.margin = '6px';
+const ytHint = document.createElement('p'); ytHint.textContent = 'Nicht dabei? Such auf YouTube, kopier den Link und füg ihn hier ein.';
+$('song-form').append(ytButton, ytHint);
