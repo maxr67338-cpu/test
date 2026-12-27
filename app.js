@@ -67,6 +67,7 @@ $('application-form').addEventListener('submit', async e => {
   submit.disabled = true; submit.textContent = 'WIRD GESENDET …'; showMessage(formMessage, '');
   const data = {
     robloxName: $('roblox-name').value.trim(),
+    role: $('crew-role').value,
     discordName: $('discord-name').value.trim() || '',
     motivation: $('motivation').value.trim() || '',
     status: 'pending',
@@ -147,13 +148,16 @@ async function loadApplications() {
     const snapshot = await getDocs(q);
     const data = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
     $('application-count').textContent = data.length;
-    const filtered = currentFilter === 'all' ? data : data.filter(x => x.status === currentFilter);
+    let filtered = currentFilter === 'all' ? data : data.filter(x => x.status === currentFilter);
+    const role = $('role-filter').value;
+    if (role) filtered = filtered.filter(x => (x.role || 'Security') === role);
     if (!filtered.length) { list.innerHTML = '<div class="empty-state">Hier gibt es aktuell keine Bewerbungen.</div>'; return; }
     list.innerHTML = '';
     filtered.forEach(item => {
       const card = document.createElement('article'); card.className = 'application-card';
       const details = document.createElement('div');
       const title = document.createElement('h3'); title.textContent = item.robloxName || 'Unbekannt'; details.append(title);
+      const roleLine = document.createElement('p'); roleLine.textContent = 'Rolle: ' + (item.role || 'Security'); details.append(roleLine);
       const discord = document.createElement('p'); discord.textContent = 'Discord: ' + (item.discordName || 'Nicht angegeben'); details.append(discord);
       const motivation = document.createElement('p'); motivation.textContent = 'Motivation: ' + (item.motivation || 'Keine Angabe'); details.append(motivation);
       const date = document.createElement('p');
@@ -169,7 +173,7 @@ async function loadApplications() {
       reject.addEventListener('click', () => updateStatus(item.id, 'rejected'));
       const pending = document.createElement('button'); pending.textContent = '↺ Auf offen setzen';
       pending.addEventListener('click', () => updateStatus(item.id, 'pending'));
-      actions.append(accept, reject, pending); card.append(actions); list.append(card);
+      actions.append(accept, reject, pending, ...extraButtons(item)); card.append(actions); list.append(card);
     });
   } catch (err) {
     console.error('NEON LIVE load applications failed:', err);
@@ -186,3 +190,141 @@ async function updateStatus(id, status) {
     showMessage($('admin-message'), 'Status fehlgeschlagen: ' + (err?.code || 'Firestore-Regeln prüfen.'), true);
   }
 }
+
+// ---------- Erweiterungen: Countdown, News, Line-up, Songs, Trailer ----------
+import { onSnapshot, setDoc, getDoc, deleteDoc, increment, Timestamp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+
+async function run(fn, ok = 'Gespeichert.') {
+  try { await fn(); showMessage($('admin-message'), ok); return true; }
+  catch (err) { console.error(err); showMessage($('admin-message'), 'Fehlgeschlagen: ' + (err.code || 'Regeln prüfen.'), true); return false; }
+}
+function makeButton(label, onClick) {
+  const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = onClick; return b;
+}
+function extraButtons(item) {
+  const who = `${item.robloxName}, deine Bewerbung als ${item.role || 'Security'} für NEON LIVE`;
+  const texts = { accepted: `Hey ${who} wurde angenommen! 🎉`, rejected: `Hey ${who} hat diesmal leider nicht geklappt. Danke fürs Mitmachen!` };
+  return [
+    makeButton('⧉ DM kopieren', async () => {
+      const t = texts[item.status];
+      if (!t) return showMessage($('admin-message'), 'Erst annehmen oder ablehnen.', true);
+      try { await navigator.clipboard.writeText(t); showMessage($('admin-message'), 'DM-Text kopiert.'); } catch { prompt('DM-Text:', t); }
+    }),
+    makeButton('🗑 Löschen', async () => {
+      if (confirm(`Bewerbung von ${item.robloxName} löschen?`) && await run(() => deleteDoc(doc(db, 'applications', item.id)), 'Gelöscht.')) loadApplications();
+    })
+  ];
+}
+function row(title, sub, label, onClick) {
+  const el = document.createElement('div'); el.className = 'row';
+  const text = document.createElement('div'); text.textContent = title;
+  if (sub) { const s = document.createElement('small'); s.textContent = sub; text.append(s); }
+  el.append(text);
+  if (label) { const b = makeButton(label, onClick); b.disabled = label.startsWith('✓'); el.append(b); }
+  return el;
+}
+function live(col, order, listId, adminId, title, sub, empty, action) {
+  onSnapshot(query(collection(db, col), orderBy(order, 'desc')), snap => {
+    const items = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    $(listId).replaceChildren(...items.map(x => row(title(x), sub(x), action?.label(x), action && (() => action.click(x)))));
+    if (!items.length) $(listId).textContent = empty;
+    $(adminId).replaceChildren(...items.map(x => row(title(x), sub(x), '✕', () => run(() => deleteDoc(doc(db, col, x.id)), 'Gelöscht.'))));
+  }, err => { console.error(err); $(listId).textContent = 'Noch nicht verfügbar.'; });
+}
+
+// Songs
+const voted = () => { try { return JSON.parse(localStorage.getItem('voted') || '[]'); } catch { return []; } };
+const remember = list => { try { localStorage.setItem('voted', JSON.stringify(list)); } catch {} };
+const songId = t => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
+async function wish(input) {
+  const title = input.trim().slice(0, 100), id = songId(title), msg = $('song-message');
+  if (!db || title.length < 2 || !id) return showMessage(msg, 'Bitte gib einen Song ein.', true);
+  if (voted().includes(id)) return showMessage(msg, 'Für den Song hast du schon gestimmt.', true);
+  remember([...voted(), id]);
+  try {
+    const ref = doc(db, 'songs', id);
+    if ((await getDoc(ref)).exists()) await updateDoc(ref, { votes: increment(1) });
+    else await setDoc(ref, { title, votes: 1, createdAt: serverTimestamp() });
+    $('song-input').value = ''; $('song-results').replaceChildren();
+    showMessage(msg, 'Deine Stimme zählt!');
+  } catch (err) {
+    console.error(err); remember(voted().filter(x => x !== id));
+    showMessage(msg, 'Senden fehlgeschlagen: ' + (err.code || 'bitte später nochmal.'), true);
+  }
+}
+$('song-form').addEventListener('submit', e => { e.preventDefault(); wish($('song-input').value); });
+let searchTimer;
+$('song-input').addEventListener('input', () => {
+  clearTimeout(searchTimer);
+  const term = $('song-input').value.trim();
+  if (term.length < 3) return $('song-results').replaceChildren();
+  searchTimer = setTimeout(async () => {
+    try {
+      const res = await fetch('https://itunes.apple.com/search?entity=song&limit=5&country=DE&term=' + encodeURIComponent(term));
+      const { results } = await res.json();
+      if ($('song-input').value.trim() !== term) return;
+      $('song-results').replaceChildren(...results.map(r => { const t = `${r.trackName} – ${r.artistName}`; return row(t, '', '+ Wünschen', () => wish(t)); }));
+    } catch { $('song-results').replaceChildren(); }
+  }, 400);
+});
+
+// Countdown und Trailer
+let concertAt = null, trailerId = '';
+const ytId = url => url?.match(/(?:youtu\.be\/|[?&]v=|shorts\/|embed\/|live\/)([\w-]{11})/)?.[1] || '';
+function tick() {
+  if (!concertAt) return;
+  const s = Math.max(0, Math.floor((concertAt - Date.now()) / 1000));
+  $('countdown').textContent = s ? `${Math.floor(s / 86400)} Tage ${Math.floor(s / 3600) % 24} Std ${Math.floor(s / 60) % 60} Min ${s % 60} Sek` : 'ES GEHT LOS! 🎉';
+}
+setInterval(tick, 1000);
+function showSettings(s) {
+  concertAt = s.concertAt?.toDate() || null;
+  const when = concertAt ? concertAt.toLocaleString('de-DE', { dateStyle: 'long', timeStyle: 'short' }) + ' Uhr' : '';
+  $('countdown-box').hidden = !concertAt;
+  document.querySelector('.date-card strong').textContent = when || 'WIRD NOCH BEKANNT GEGEBEN';
+  document.querySelector('.hero-meta strong').textContent = concertAt ? concertAt.toLocaleDateString('de-DE') : 'SOON';
+  document.querySelector('.hero-meta span').textContent = concertAt ? 'Konzertstart' : 'Termin folgt';
+  $('faq-date').textContent = when ? `Das Konzert startet am ${when}.` : 'Das Datum steht noch nicht fest.';
+  tick();
+  const id = ytId(s.trailerUrl);
+  if (id === trailerId) return;
+  trailerId = id; $('trailer').hidden = !id;
+  const load = makeButton('▶ TRAILER LADEN (YOUTUBE)', () => {
+    const frame = document.createElement('iframe');
+    frame.src = 'https://www.youtube-nocookie.com/embed/' + id; frame.allowFullscreen = true; frame.title = 'Trailer';
+    $('trailer').replaceChildren(frame);
+  });
+  load.className = 'button button-primary';
+  $('trailer').replaceChildren(load);
+}
+
+if (db) {
+  onSnapshot(doc(db, 'settings', 'public'), snap => showSettings(snap.data() || {}), console.error);
+  live('news', 'createdAt', 'news-list', 'news-admin', x => x.text, x => x.createdAt?.toDate().toLocaleDateString('de-DE'), 'Noch keine News.');
+  live('lineup', 'createdAt', 'act-list', 'act-admin', x => x.name, x => x.info, 'Wird noch bekannt gegeben.');
+  live('songs', 'votes', 'song-list', 'song-admin', x => x.title, x => `${x.votes} Stimme(n)`, 'Noch keine Wünsche.',
+    { label: x => voted().includes(x.id) ? '✓ Gestimmt' : '▲ Dafür', click: x => wish(x.title) });
+}
+
+// Dashboard
+const saveSettings = data => run(() => setDoc(doc(db, 'settings', 'public'), data, { merge: true }));
+$('date-save').onclick = () => {
+  const v = $('date-input').value;
+  if (!v) return showMessage($('admin-message'), 'Bitte Datum und Uhrzeit wählen.', true);
+  saveSettings({ concertAt: Timestamp.fromDate(new Date(v)) });
+};
+$('date-clear').onclick = () => saveSettings({ concertAt: null });
+$('trailer-save').onclick = () => {
+  const v = $('trailer-input').value.trim();
+  if (v && !ytId(v)) return showMessage($('admin-message'), 'Das ist kein YouTube-Link.', true);
+  saveSettings({ trailerUrl: v });
+};
+$('news-add').onclick = async () => {
+  const text = $('news-input').value.trim();
+  if (text && await run(() => addDoc(collection(db, 'news'), { text, createdAt: serverTimestamp() }))) $('news-input').value = '';
+};
+$('act-add').onclick = async () => {
+  const name = $('act-name').value.trim(), info = $('act-info').value.trim();
+  if (name && await run(() => addDoc(collection(db, 'lineup'), { name, info, createdAt: serverTimestamp() }))) $('act-name').value = $('act-info').value = '';
+};
+$('role-filter').onchange = loadApplications;
