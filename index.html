@@ -15,7 +15,7 @@
   <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
   <header class="topbar">
     <a class="brand" href="#top" aria-label="NEON LIVE Startseite"><span class="brand-mark">N</span><span>NEON<span class="brand-light">LIVE</span></span></a>
-    <nav><a href="#event">EVENT</a><a href="#security">SECURITY</a><a href="#faq">INFO</a></nav>
+    <nav><a href="#event">EVENT</a><a href="#security">CREW</a><a href="#songs">SONGS</a><a href="#faq">INFO</a></nav>
     <a class="dev-link" href="#/dev"><span class="dev-dot"></span> /dev</a>
   </header>
 
@@ -26,8 +26,9 @@
         <h1>THE NIGHT<br>IS <span class="gradient-text">YOURS.</span></h1>
         <p class="hero-lead">Ein Konzert. Eine Community. Eine Nacht, die du nicht vergisst.</p>
         <p class="hero-sub">Wir planen ein großes Roblox-Konzert – und suchen Leute, die hinter den Kulissen dafür sorgen, dass alles reibungslos läuft.</p>
-        <div class="hero-actions"><a class="button button-primary" href="#security">SECURITY BEWERBEN <span>↗</span></a><a class="text-link" href="#event">Mehr erfahren <span>↓</span></a></div>
-        <div class="hero-meta"><div><strong>SOON</strong><span>Termin folgt</span></div><i></i><div><strong>ROBLOX</strong><span>Live Event</span></div><i></i><div><strong>OPEN</strong><span>Security-Bewerbung</span></div></div>
+        <div id="countdown-box" class="countdown" hidden><small>KONZERT STARTET IN</small><strong id="countdown"></strong></div>
+<div class="hero-actions"><a class="button button-primary" href="#security">FÜR DIE CREW BEWERBEN <span>↗</span></a><a class="text-link" href="#event">Mehr erfahren <span>↓</span></a></div>
+        <div class="hero-meta"><div><strong>SOON</strong><span>Termin folgt</span></div><i></i><div><strong>ROBLOX</strong><span>Live Event</span></div><i></i><div><strong>OPEN</strong><span>Crew-Bewerbung</span></div></div>
       </div>
       <div class="hero-art" aria-label="Abstrakte Konzertbühne mit Lichtstrahlen">
         <div class="orbit orbit-a"></div><div class="orbit orbit-b"></div>
@@ -57,17 +58,20 @@
         <div class="section-kicker">02 / JOIN THE CREW</div>
         <div class="security-card">
           <div class="security-orb">✦</div>
-          <div class="security-copy"><div class="pill"><span></span> APPLICATIONS OPEN</div><h2>WIR SUCHEN<br><span class="gradient-text">DICH.</span></h2><p>Werde Teil unseres Security-Teams. Unterstütze das Event-Team und hilf dabei, dass alle Gäste ein starkes Konzerterlebnis haben.</p><ul><li><span>✓</span> Teil des offiziellen Event-Teams werden</li><li><span>✓</span> Hinter den Kulissen mithelfen</li><li><span>✓</span> Rückmeldung nach Prüfung deiner Anfrage</li></ul></div>
+          <div class="security-copy"><div class="pill"><span></span> APPLICATIONS OPEN</div><h2>WIR SUCHEN<br><span class="gradient-text">DICH.</span></h2><p>Werde Teil unserer Crew: Security, DJ, Moderator, Builder oder Lichttechnik. Unterstütze das Event-Team und hilf dabei, dass alle Gäste ein starkes Konzerterlebnis haben.</p><ul><li><span>✓</span> Teil des offiziellen Event-Teams werden</li><li><span>✓</span> Hinter den Kulissen mithelfen</li><li><span>✓</span> Rückmeldung nach Prüfung deiner Anfrage</li></ul></div>
           <div class="apply-panel"><div class="apply-number">01 <span>— APPLICATION</span></div><h3>READY TO<br>JOIN US?</h3><p>Füll das kurze Formular aus. Wir prüfen deine Anfrage und melden uns anschließend per DM bei dir.</p><button class="button button-primary button-wide" id="open-application">JETZT BEWERBEN <span>↗</span></button><small>Die Bewerbung ist kostenlos.</small></div>
         </div>
       </div>
     </section>
 
-    <section class="faq-section section-wrap" id="faq">
+    <section class="section-wrap extra" id="news"><h2>NEWS</h2><div id="news-list" class="list">Noch keine News.</div></section>
+<section class="section-wrap extra" id="lineup"><h2>LINE-UP</h2><div id="act-list" class="list">Wird noch bekannt gegeben.</div><div id="trailer" hidden></div></section>
+<section class="section-wrap extra" id="songs"><h2>SONG-WÜNSCHE</h2><p>Such deinen Song oder schreib ihn selbst rein.</p><form id="song-form"><input id="song-input" class="field" maxlength="100" autocomplete="off" placeholder="Songtitel oder Künstler"><button class="button button-primary">SELBST WÜNSCHEN</button></form><div id="song-results" class="list"></div><p class="form-message" id="song-message"></p><div id="song-list" class="list"></div></section>
+<section class="faq-section section-wrap" id="faq">
       <div class="section-kicker">03 / GOOD TO KNOW</div><h2>HÄUFIGE <span class="gradient-text">FRAGEN.</span></h2>
       <div class="faq-list">
-        <details><summary>Wann findet das Konzert statt?<span>+</span></summary><p>Das Datum steht noch nicht fest. Sobald es Neuigkeiten gibt, werden sie hier veröffentlicht.</p></details>
-        <details><summary>Wie bewerbe ich mich als Security?<span>+</span></summary><p>Klicke auf „Jetzt bewerben“, gib deinen Roblox-Nutzernamen an und sende deine Anfrage ab.</p></details>
+        <details><summary>Wann findet das Konzert statt?<span>+</span></summary><p id="faq-date">Das Datum steht noch nicht fest. Sobald es Neuigkeiten gibt, werden sie hier veröffentlicht.</p></details>
+        <details><summary>Wie bewerbe ich mich für die Crew?<span>+</span></summary><p>Klicke auf „Jetzt bewerben“, gib deinen Roblox-Nutzernamen an und sende deine Anfrage ab.</p></details>
         <details><summary>Wie erfahre ich, ob ich angenommen wurde?<span>+</span></summary><p>Deine Anfrage wird vom Event-Team geprüft. Du erhältst anschließend eine persönliche DM. Dein Bewerbungsstatus ist nicht öffentlich sichtbar.</p></details>
       </div>
     </section>
@@ -78,12 +82,13 @@
   <div class="modal-backdrop" id="application-modal" aria-hidden="true">
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
       <button class="modal-close" id="close-application" aria-label="Schließen">×</button>
-      <div class="section-kicker">SECURITY APPLICATION / 01</div><h2 id="modal-title">DEIN PLATZ<br>IM <span class="gradient-text">TEAM.</span></h2>
+      <div class="section-kicker">CREW APPLICATION</div><h2 id="modal-title">DEIN PLATZ<br>IM <span class="gradient-text">TEAM.</span></h2>
       <p class="modal-intro">Trag deine Daten ein. Wir melden uns nach der Prüfung per DM bei dir.</p>
       <form id="application-form">
         <label for="roblox-name">ROBLOX-BENUTZERNAME</label><input id="roblox-name" name="roblox_name" maxlength="32" autocomplete="off" placeholder="Dein Roblox-Name" required>
-        <label for="discord-name">DISCORD-NAME <span class="optional">OPTIONAL</span></label><input id="discord-name" name="discord_name" maxlength="80" autocomplete="off" placeholder="z. B. name oder name#0000">
-        <label for="motivation">WARUM MÖCHTEST DU SECURITY WERDEN? <span class="optional">OPTIONAL</span></label><textarea id="motivation" name="motivation" maxlength="500" rows="3" placeholder="Erzähl uns kurz etwas über dich …"></textarea>
+        <label for="crew-role">ROLLE</label><select id="crew-role" class="field"><option>Security</option><option>DJ</option><option>Moderator</option><option>Builder</option><option>Lichttechnik</option></select>
+<label for="discord-name">DISCORD-NAME <span class="optional">OPTIONAL</span></label><input id="discord-name" name="discord_name" maxlength="80" autocomplete="off" placeholder="z. B. name oder name#0000">
+        <label for="motivation">WARUM MÖCHTEST DU DABEI SEIN? <span class="optional">OPTIONAL</span></label><textarea id="motivation" name="motivation" maxlength="500" rows="3" placeholder="Erzähl uns kurz etwas über dich …"></textarea>
         <label class="check-row"><input type="checkbox" required><span>Ich bestätige, dass meine Angaben stimmen und zur Bearbeitung meiner Bewerbung gespeichert werden dürfen.</span></label>
         <button class="button button-primary button-wide" id="submit-application" type="submit">ANFRAGE ABSENDEN <span>↗</span></button>
         <p class="form-message" id="form-message" role="status"></p>
@@ -101,10 +106,10 @@
         <h2>ADMIN LOGIN</h2><p>Melde dich mit deinem geschützten Admin-Konto an.</p>
         <form id="login-form"><label for="admin-email">E-MAIL</label><input id="admin-email" type="email" autocomplete="username" required placeholder="Admin-E-Mail"><label for="admin-password">PASSWORT</label><input id="admin-password" type="password" autocomplete="current-password" required placeholder="Passwort"><button class="button button-primary button-wide" type="submit">ANMELDEN →</button><p class="form-message" id="login-message"></p></form>
       </div>
-      <div id="admin-dashboard" hidden>
+      <div id="admin-dashboard" hidden><div class="panel manage"><h2>EVENT VERWALTEN</h2><label>Konzertstart<input id="date-input" class="field" type="datetime-local"></label><button class="button button-ghost" id="date-save">Start speichern</button><button class="button button-ghost" id="date-clear">Countdown entfernen</button><input id="trailer-input" class="field" placeholder="YouTube-Link zum Trailer (leer = kein Trailer)"><button class="button button-ghost" id="trailer-save">Trailer speichern</button><textarea id="news-input" class="field" maxlength="500" placeholder="Neue Meldung"></textarea><button class="button button-ghost" id="news-add">News posten</button><div id="news-admin" class="list"></div><input id="act-name" class="field" maxlength="60" placeholder="Wer tritt auf?"><input id="act-info" class="field" maxlength="140" placeholder="Kurzer Satz dazu (optional)"><button class="button button-ghost" id="act-add">Act hinzufügen</button><div id="act-admin" class="list"></div><h2>SONG-WÜNSCHE</h2><div id="song-admin" class="list"></div></div>
         <div class="admin-toolbar"><div><span class="admin-count" id="application-count">0</span><span> BEWERBUNGEN</span></div><button class="button button-ghost" id="refresh-applications">AKTUALISIEREN ↻</button><button class="button button-ghost" id="logout-admin">ABMELDEN</button></div>
         <div class="filter-row"><button class="filter active" data-filter="all">Alle</button><button class="filter" data-filter="pending">Offen</button><button class="filter" data-filter="accepted">Angenommen</button><button class="filter" data-filter="rejected">Abgelehnt</button></div>
-        <div id="applications-list" class="applications-list"></div>
+        <select id="role-filter" class="field"><option value="">Alle Rollen</option><option>Security</option><option>DJ</option><option>Moderator</option><option>Builder</option><option>Lichttechnik</option></select><div id="applications-list" class="applications-list"></div>
       </div>
       <p class="form-message" id="admin-message"></p>
     </section>
