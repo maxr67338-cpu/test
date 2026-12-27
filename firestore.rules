@@ -33,9 +33,19 @@ service cloud.firestore {
     match /news/{id}     { allow read: if true; allow write: if isAdmin(); }
     match /lineup/{id}   { allow read: if true; allow write: if isAdmin(); }
 
+    // DJ-Code sehen nur Devs; DJs beweisen beim Wünschen, dass sie ihn kennen
+    match /secrets/{id} { allow read, write: if isAdmin(); }
+    match /djProofs/{id} {
+      allow read, delete: if isAdmin();
+      allow create, update: if request.resource.data.code == get(/databases/$(database)/documents/secrets/dj).data.code
+        && request.resource.data.at == request.time;
+    }
+
     match /songs/{songId} {
       allow read: if true;
-      allow create: if request.resource.data.keys().hasOnly(['title', 'votes', 'createdAt'])
+      allow create: if (isAdmin()
+          || getAfter(/databases/$(database)/documents/djProofs/$(songId)).data.at == request.time)
+        && request.resource.data.keys().hasOnly(['title', 'votes', 'createdAt'])
         && request.resource.data.title is string
         && request.resource.data.title.size() >= 2
         && request.resource.data.title.size() <= 100
