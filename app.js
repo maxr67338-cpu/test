@@ -278,6 +278,7 @@ function tick() {
 }
 setInterval(tick, 1000);
 function showSettings(s) {
+  boost = s.boost || {}; renderSongs();
   concertAt = s.concertAt?.toDate() || null;
   const when = concertAt ? concertAt.toLocaleString('de-DE', { dateStyle: 'long', timeStyle: 'short' }) + ' Uhr' : '';
   $('countdown-box').hidden = !concertAt;
@@ -298,12 +299,37 @@ function showSettings(s) {
   $('trailer').replaceChildren(load);
 }
 
+// Stimmen mit Startwert
+let songs = [], boost = {};
+const shown = x => x.votes + (boost[x.id] || 0);
+function renderSongs() {
+  const list = [...songs].sort((a, b) => shown(b) - shown(a));
+  $('song-list').replaceChildren(...list.map(x => row(x.title, `${shown(x)} Stimme(n)`, voted().includes(x.id) ? '✓ Gestimmt' : '▲ Dafür', () => wish(x.title))));
+  if (!list.length) $('song-list').textContent = 'Noch keine Wünsche.';
+  $('song-admin').replaceChildren(...list.map(x => {
+    const el = row(x.title, `Angezeigt: ${shown(x)} · Echt: ${x.votes}`, '✎ Zahl', () => setShown(x));
+    el.firstChild.style.marginRight = 'auto';
+    el.append(makeButton('✕', () => run(async () => {
+      await deleteDoc(doc(db, 'songs', x.id));
+      if (boost[x.id]) await setDoc(doc(db, 'settings', 'public'), { boost: { [x.id]: 0 } }, { merge: true });
+    }, 'Gelöscht.')));
+    return el;
+  }));
+}
+function setShown(x) {
+  const input = prompt(`Wie viele Stimmen soll „${x.title}“ anzeigen?`, shown(x));
+  if (input === null) return;
+  const n = Number(input);
+  if (!Number.isInteger(n) || n < x.votes) return showMessage($('admin-message'), `Bitte eine ganze Zahl ab ${x.votes} eingeben.`, true);
+  saveSettings({ boost: { [x.id]: n - x.votes } });
+}
+
 if (db) {
   onSnapshot(doc(db, 'settings', 'public'), snap => showSettings(snap.data() || {}), console.error);
   live('news', 'createdAt', 'news-list', 'news-admin', x => x.text, x => x.createdAt?.toDate().toLocaleDateString('de-DE'), 'Noch keine News.');
   live('lineup', 'createdAt', 'act-list', 'act-admin', x => x.name, x => x.info, 'Wird noch bekannt gegeben.');
-  live('songs', 'votes', 'song-list', 'song-admin', x => x.title, x => `${x.votes} Stimme(n)`, 'Noch keine Wünsche.',
-    { label: x => voted().includes(x.id) ? '✓ Gestimmt' : '▲ Dafür', click: x => wish(x.title) });
+  onSnapshot(collection(db, 'songs'), snap => { songs = snap.docs.map(d => ({ id: d.id, ...d.data() })); renderSongs(); },
+    err => { console.error(err); $('song-list').textContent = 'Noch nicht verfügbar.'; });
 }
 
 // Dashboard
