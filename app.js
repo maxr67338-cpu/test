@@ -245,11 +245,19 @@ async function wish(input, fixedId) {
   try {
     const ref = doc(db, 'songs', id);
     if ((await getDoc(ref)).exists()) await updateDoc(ref, { votes: increment(1) });
-    else await setDoc(ref, { title, votes: 1, createdAt: serverTimestamp() });
+    else if (isDev()) await setDoc(ref, { title, votes: 1, createdAt: serverTimestamp() });
+    else if (!djCode) throw { code: 'Nur DJs und Devs können neue Songs wünschen.' };
+    else {
+      const batch = writeBatch(db);
+      batch.set(doc(db, 'djProofs', id), { code: djCode, at: serverTimestamp() });
+      batch.set(ref, { title, votes: 1, createdAt: serverTimestamp() });
+      await batch.commit();
+    }
     $('song-input').value = ''; $('song-results').replaceChildren();
     showMessage(msg, 'Deine Stimme zählt!');
   } catch (err) {
     console.error(err); remember(voted().filter(x => x !== id));
+    if (err.code === 'permission-denied' && djCode && !isDev()) { setDjCode(''); return showMessage(msg, 'Der DJ-Code gilt nicht mehr.', true); }
     showMessage(msg, 'Senden fehlgeschlagen: ' + (err.code || 'bitte später nochmal.'), true);
   }
 }
@@ -436,3 +444,47 @@ const ytButton = makeButton('▶ AUF YOUTUBE SUCHEN', () => window.open('https:/
 ytButton.className = 'button button-primary'; ytButton.style.margin = '6px';
 const ytHint = document.createElement('p'); ytHint.textContent = 'Nicht dabei? Such auf YouTube, kopier den Link und füg ihn hier ein.';
 $('song-form').append(ytButton, ytHint);
+
+// Wünschen dürfen nur DJs (mit DJ-Code) und Devs (eingeloggt im Dashboard)
+import { writeBatch } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+let djCode = '';
+try { djCode = localStorage.getItem('djCode') || ''; } catch {}
+const isDev = () => auth?.currentUser?.uid === ADMIN_UID;
+
+const djBox = document.createElement('details');
+const djTitle = document.createElement('summary'); djTitle.textContent = 'Ich bin DJ';
+const djInput = document.createElement('input'); djInput.type = 'password'; djInput.className = 'field'; djInput.placeholder = 'DJ-Code';
+const djButton = makeButton('Freischalten', async () => {
+  const code = djInput.value.trim();
+  if (!code) return;
+  try {
+    await setDoc(doc(db, 'djProofs', 'check'), { code, at: serverTimestamp() });
+    setDjCode(code); djInput.value = '';
+    showMessage($('song-message'), 'DJ freigeschaltet.');
+  } catch (err) { console.error(err); showMessage($('song-message'), 'Der DJ-Code stimmt nicht.', true); }
+});
+djButton.className = 'button button-ghost';
+djBox.append(djTitle, djInput, djButton);
+$('song-form').before(djBox);
+document.querySelector('#songs > p').textContent = 'Songs wünschen können DJs und Devs. Abstimmen darf jeder.';
+
+function showWishForm() {
+  const allowed = isDev() || !!djCode;
+  $('song-form').hidden = !allowed; $('song-results').hidden = !allowed; djBox.hidden = allowed;
+}
+function setDjCode(code) {
+  djCode = code;
+  try { localStorage.setItem('djCode', code); } catch {}
+  showWishForm();
+}
+showWishForm();
+if (auth) onAuthStateChanged(auth, showWishForm);
+
+const codeInput = document.createElement('input'); codeInput.className = 'field'; codeInput.placeholder = 'DJ-Code festlegen (mindestens 6 Zeichen)';
+const codeSave = makeButton('DJ-Code speichern', async () => {
+  const code = codeInput.value.trim();
+  if (code.length < 6) return showMessage($('admin-message'), 'Mindestens 6 Zeichen.', true);
+  if (await run(() => setDoc(doc(db, 'secrets', 'dj'), { code }), 'DJ-Code gespeichert.')) codeInput.value = '';
+});
+codeSave.className = 'button button-ghost';
+document.querySelector('#admin-dashboard .manage h2').after(codeInput, codeSave);
