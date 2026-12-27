@@ -278,7 +278,7 @@ function tick() {
 }
 setInterval(tick, 1000);
 function showSettings(s) {
-  boost = s.boost || {}; renderSongs();
+  boost = s.boost || {}; videos = s.videos || {}; renderSongs();
   concertAt = s.concertAt?.toDate() || null;
   const when = concertAt ? concertAt.toLocaleString('de-DE', { dateStyle: 'long', timeStyle: 'short' }) + ' Uhr' : '';
   $('countdown-box').hidden = !concertAt;
@@ -299,16 +299,62 @@ function showSettings(s) {
   $('trailer').replaceChildren(load);
 }
 
+// Mini-Fenster zum Ansehen und Anhören
+let videos = {};
+function setVideo(x) {
+  const link = prompt(`YouTube-Link für „${x.title}“ (leer = entfernen)`, videos[x.id] ? 'https://youtu.be/' + videos[x.id] : '');
+  if (link === null) return;
+  const id = ytId(link);
+  if (link.trim() && !id) return showMessage($('admin-message'), 'Das ist kein YouTube-Link.', true);
+  saveSettings({ videos: { [x.id]: id } });
+}
+function outLink(label, href) {
+  const a = document.createElement('a'); a.textContent = label; a.href = href; a.target = '_blank'; a.rel = 'noopener'; a.style.cssText = 'color:var(--cyan);font-size:12px';
+  return a;
+}
+async function openPlayer(x) {
+  $('mini-player')?.remove();
+  const box = document.createElement('div'); box.id = 'mini-player';
+  box.style.cssText = 'position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));width:min(360px,calc(100vw - 24px));z-index:30;display:grid;gap:10px;padding:14px;border-radius:16px;background:#121221;border:1px solid #9d80ff88;box-shadow:0 20px 60px #000c';
+  const title = document.createElement('strong'); title.textContent = x.title;
+  const body = document.createElement('div'); body.style.cssText = 'display:grid;gap:8px';
+  const close = makeButton('✕ SCHLIESSEN', () => box.remove()); close.className = 'button button-ghost';
+  box.append(title, body, close); document.body.append(box);
+  if (videos[x.id]) {
+    const frame = document.createElement('iframe');
+    frame.src = `https://www.youtube-nocookie.com/embed/${videos[x.id]}?autoplay=1&playsinline=1`;
+    frame.allow = 'autoplay; encrypted-media; picture-in-picture'; frame.allowFullscreen = true; frame.title = x.title;
+    frame.style.cssText = 'width:100%;aspect-ratio:16/9;border:0;border-radius:10px';
+    return body.append(frame);
+  }
+  body.textContent = 'Lädt …';
+  try {
+    const res = await fetch('https://itunes.apple.com/search?entity=song&limit=1&country=DE&term=' + encodeURIComponent(x.title.replace(' – ', ' ')));
+    const hit = (await res.json()).results[0];
+    const audio = document.createElement('audio');
+    audio.src = hit.previewUrl; audio.controls = true; audio.autoplay = true; audio.style.width = '100%';
+    if (!hit.previewUrl) throw new Error('keine Hörprobe');
+    body.replaceChildren(`Hörprobe: ${hit.trackName} – ${hit.artistName}`, audio, outLink('Bei Apple Music', hit.trackViewUrl));
+  } catch { body.textContent = 'Keine Hörprobe gefunden.'; }
+  body.append(outLink('Auf YouTube suchen', 'https://www.youtube.com/results?search_query=' + encodeURIComponent(x.title)));
+}
+
 // Stimmen mit Startwert
 let songs = [], boost = {};
 const shown = x => x.votes + (boost[x.id] || 0);
 function renderSongs() {
   const list = [...songs].sort((a, b) => shown(b) - shown(a));
-  $('song-list').replaceChildren(...list.map(x => row(x.title, `${shown(x)} Stimme(n)`, voted().includes(x.id) ? '✓ Gestimmt' : '▲ Dafür', () => wish(x.title))));
+  $('song-list').replaceChildren(...list.map(x => {
+    const el = row(x.title, `${shown(x)} Stimme(n)`, voted().includes(x.id) ? '✓ Gestimmt' : '▲ Dafür', () => wish(x.title));
+    el.style.flexWrap = 'wrap'; el.firstChild.style.marginRight = 'auto';
+    el.insertBefore(makeButton(videos[x.id] ? '▶ YouTube ansehen' : '▶ Anhören', () => openPlayer(x)), el.lastChild);
+    return el;
+  }));
   if (!list.length) $('song-list').textContent = 'Noch keine Wünsche.';
   $('song-admin').replaceChildren(...list.map(x => {
     const el = row(x.title, `Angezeigt: ${shown(x)} · Echt: ${x.votes}`, '✎ Zahl', () => setShown(x));
     el.firstChild.style.marginRight = 'auto';
+    el.append(makeButton('🔗 Video', () => setVideo(x)));
     el.append(makeButton('✕', () => run(async () => {
       await deleteDoc(doc(db, 'songs', x.id));
       if (boost[x.id]) await setDoc(doc(db, 'settings', 'public'), { boost: { [x.id]: 0 } }, { merge: true });
